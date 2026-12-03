@@ -280,6 +280,31 @@ Some agents compress the request body. The `.md` file shows the decoded body so
 that you can read it. The `.request.txt` file keeps the bytes exactly as they
 were sent, so you can still replay it.
 
+## Browse the logs in HTML
+
+Open `request-logger/log-viewer.html` in your browser and choose the
+`request-logger/logs` folder when prompted. There is no server, build step, or
+dependency to install, and nothing is uploaded.
+
+The viewer groups the three files for each request, lists captures newest first,
+and lets you switch between the readable log, raw request, and raw response. It
+loads a file's contents only when you open it, so even a large logs folder stays
+manageable. In the readable view, paired XML tags become collapsible sections;
+top-level sections start open and nested sections start collapsed. Markdown
+headings, lists, tables, code blocks, quotes, and inline formatting are rendered
+without executing captured HTML. Captured headers appear in a table that keeps
+every line, including duplicates and nonstandard lines. Use **View source** to
+see the complete original Markdown at any time. Use the filter to find a
+timestamp or agent, and **Reload logs** whenever you want to pick up newly
+written files.
+
+In browsers with the File System Access API (such as Chrome and Edge), the
+viewer remembers your folder after the first selection. Later visits load it
+automatically when the saved permission is still granted; otherwise, click
+**Allow access** to confirm it again. Browsers may require this click rather
+than allowing a permission prompt on page load. Other browsers keep the normal
+folder selector, which needs you to choose the folder again for each visit.
+
 ## How it works
 
 - One process, one port, **one upstream host**. Your choice decides where

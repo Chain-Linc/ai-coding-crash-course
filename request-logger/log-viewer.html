@@ -1,0 +1,2141 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Request log viewer</title>
+    <style>
+      :root {
+        color-scheme: light;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        color: #172033;
+        background: #f5f6fa;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        overflow: hidden;
+      }
+
+      button,
+      input {
+        font: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      button:disabled {
+        cursor: wait;
+        opacity: 0.65;
+      }
+
+      [hidden] {
+        display: none !important;
+      }
+
+      .topbar {
+        min-height: 72px;
+        padding: 12px 20px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        background: white;
+        border-bottom: 1px solid #dfe3ec;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 20px;
+        line-height: 1.3;
+      }
+
+      .subtitle {
+        margin: 3px 0 0;
+        color: #657087;
+        font-size: 13px;
+      }
+
+      .folder-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .primary-button,
+      .secondary-button {
+        border-radius: 7px;
+        padding: 9px 14px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      .primary-button {
+        border: 1px solid #3157c8;
+        color: white;
+        background: #3157c8;
+      }
+
+      .primary-button:hover {
+        background: #2748ad;
+      }
+
+      .secondary-button {
+        border: 1px solid #ccd2df;
+        color: #27344d;
+        background: white;
+      }
+
+      .secondary-button:hover {
+        background: #f1f3f8;
+      }
+
+      button:focus-visible,
+      input:focus-visible,
+      pre:focus-visible,
+      .content-shell:focus-visible {
+        outline: 3px solid #8ca7ff;
+        outline-offset: 2px;
+      }
+
+      .welcome {
+        max-width: 580px;
+        margin: 12vh auto 0;
+        padding: 32px;
+        text-align: center;
+        background: white;
+        border: 1px solid #dfe3ec;
+        border-radius: 12px;
+      }
+
+      .welcome h2 {
+        margin: 0 0 12px;
+        font-size: 24px;
+      }
+
+      .welcome p {
+        color: #59657b;
+        line-height: 1.6;
+      }
+
+      .privacy-note {
+        margin: 20px 0 0;
+        font-size: 13px;
+      }
+
+      .app {
+        height: calc(100vh - 73px);
+        display: grid;
+        grid-template-columns: minmax(260px, 330px) minmax(0, 1fr);
+      }
+
+      .sidebar {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        background: white;
+        border-right: 1px solid #dfe3ec;
+      }
+
+      .sidebar-tools {
+        padding: 14px;
+        border-bottom: 1px solid #e5e8ef;
+      }
+
+      .search {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid #c9cfdb;
+        border-radius: 7px;
+        background: white;
+      }
+
+      .summary {
+        margin-top: 9px;
+        color: #657087;
+        font-size: 12px;
+      }
+
+      .capture-list {
+        flex: 1;
+        min-height: 0;
+        margin: 0;
+        padding: 6px;
+        overflow-y: auto;
+        list-style: none;
+      }
+
+      .capture-button {
+        width: 100%;
+        padding: 10px;
+        display: block;
+        text-align: left;
+        color: inherit;
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 7px;
+      }
+
+      .capture-button:hover {
+        background: #f1f3f8;
+      }
+
+      .capture-button.active {
+        background: #eaf0ff;
+        border-color: #bdcbfb;
+      }
+
+      .capture-time,
+      .capture-agent {
+        display: block;
+      }
+
+      .capture-time {
+        font-size: 13px;
+        font-weight: 650;
+      }
+
+      .capture-agent {
+        margin-top: 4px;
+        overflow: hidden;
+        color: #657087;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 11px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .show-more {
+        margin: 8px 14px 14px;
+      }
+
+      .list-empty {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 24px 12px;
+        color: #657087;
+        text-align: center;
+        font-size: 14px;
+      }
+
+      .viewer {
+        min-width: 0;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .viewer-content {
+        flex: 1;
+      }
+
+      .viewer-empty {
+        flex: 1;
+        display: grid;
+        place-items: center;
+        padding: 30px;
+        color: #657087;
+        text-align: center;
+      }
+
+      .detail-header {
+        padding: 18px 22px 0;
+        background: white;
+        border-bottom: 1px solid #dfe3ec;
+      }
+
+      .capture-title {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-size: 15px;
+        line-height: 1.5;
+      }
+
+      .metadata {
+        margin: 14px 0 16px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+        gap: 12px 20px;
+      }
+
+      .metadata div {
+        min-width: 0;
+      }
+
+      .metadata dt {
+        margin-bottom: 3px;
+        color: #657087;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+      }
+
+      .metadata dd {
+        margin: 0;
+        overflow-wrap: anywhere;
+        font-size: 13px;
+      }
+
+      .status-badge {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 999px;
+        background: #edf0f5;
+      }
+
+      .status-badge.success {
+        color: #14663b;
+        background: #dcf5e7;
+      }
+
+      .status-badge.error {
+        color: #9b2727;
+        background: #fde5e5;
+      }
+
+      .tabs {
+        display: flex;
+        gap: 4px;
+        overflow-x: auto;
+      }
+
+      .tab {
+        padding: 9px 13px;
+        color: #59657b;
+        background: transparent;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        white-space: nowrap;
+      }
+
+      .tab[aria-selected="true"] {
+        color: #2748ad;
+        border-bottom-color: #3157c8;
+        font-weight: 650;
+      }
+
+      .file-bar {
+        min-height: 43px;
+        padding: 7px 18px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        color: #657087;
+        background: #fafbfc;
+        border-bottom: 1px solid #e5e8ef;
+        font-size: 12px;
+      }
+
+      .file-info {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .preview-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+
+      .source-toggle {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+
+      .wrap-control {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        white-space: nowrap;
+        cursor: pointer;
+      }
+
+      .content-shell {
+        flex: 1;
+        min-height: 0;
+        overflow: auto;
+        background: white;
+      }
+
+      .content {
+        min-width: 100%;
+        margin: 0;
+        padding: 20px;
+        color: #20293a;
+        font:
+          12px/1.6 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          "Liberation Mono",
+          monospace;
+        tab-size: 2;
+        white-space: pre;
+      }
+
+      .content.wrap {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .readable-content {
+        min-width: 100%;
+        padding: 12px 16px 20px;
+        color: #20293a;
+        font:
+          12px/1.6 ui-monospace,
+          SFMono-Regular,
+          Consolas,
+          "Liberation Mono",
+          monospace;
+      }
+
+      .xml-text {
+        margin: 0;
+        padding: 2px 6px;
+        font: inherit;
+        white-space: pre;
+      }
+
+      .readable-content.wrap .xml-text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .xml-section {
+        margin: 8px 0;
+        border: 1px solid #dfe3ec;
+        border-radius: 8px;
+        background: white;
+      }
+
+      .xml-summary {
+        padding: 8px 11px;
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        color: #2748ad;
+        background: #f6f8fc;
+        border-radius: 7px;
+        font-weight: 650;
+        list-style: none;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .xml-summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .xml-summary::before {
+        content: "▸";
+        flex: none;
+        color: #657087;
+      }
+
+      .xml-section[open] > .xml-summary::before {
+        content: "▾";
+      }
+
+      .xml-summary:hover {
+        background: #edf1f8;
+      }
+
+      .xml-summary:focus-visible {
+        outline: 3px solid #8ca7ff;
+        outline-offset: -2px;
+      }
+
+      .xml-tag {
+        overflow-wrap: anywhere;
+      }
+
+      .xml-body {
+        padding: 3px 10px 5px 18px;
+      }
+
+      .xml-close {
+        padding: 0 12px 8px;
+        color: #7a8498;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-paragraph {
+        margin: 7px 4px;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+
+      .readable-content:not(.wrap) .markdown-paragraph {
+        white-space: pre;
+      }
+
+      .markdown-heading {
+        margin: 18px 4px 8px;
+        color: #172033;
+        font-family:
+          Inter,
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
+
+      h1.markdown-heading {
+        font-size: 23px;
+      }
+
+      h2.markdown-heading {
+        font-size: 20px;
+      }
+
+      h3.markdown-heading {
+        font-size: 17px;
+      }
+
+      h4.markdown-heading,
+      h5.markdown-heading,
+      h6.markdown-heading {
+        font-size: 14px;
+      }
+
+      .xml-body > .markdown-heading:first-child,
+      .readable-content > .markdown-heading:first-child {
+        margin-top: 7px;
+      }
+
+      .markdown-list {
+        margin: 7px 4px;
+        padding-left: 26px;
+      }
+
+      .markdown-list li {
+        margin: 3px 0;
+        padding-left: 2px;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-quote {
+        margin: 10px 4px;
+        padding: 2px 12px;
+        color: #59657b;
+        border-left: 3px solid #bdcbfb;
+        background: #f7f8fc;
+      }
+
+      .markdown-code-wrap {
+        margin: 10px 4px;
+        overflow: hidden;
+        color: #e5e7eb;
+        background: #172033;
+        border-radius: 7px;
+      }
+
+      .markdown-code-info {
+        padding: 5px 10px;
+        color: #b8c3d9;
+        background: #24314a;
+        font-size: 11px;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-code {
+        margin: 0;
+        padding: 12px;
+        overflow: auto;
+        font: inherit;
+        white-space: pre;
+      }
+
+      .readable-content.wrap .markdown-code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-inline-code {
+        padding: 1px 4px;
+        color: #9b2c5b;
+        background: #f3eaf0;
+        border-radius: 4px;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-link {
+        color: #2748ad;
+        text-decoration: underline;
+        text-underline-offset: 2px;
+      }
+
+      .markdown-table-wrap {
+        margin: 10px 4px;
+        overflow-x: auto;
+      }
+
+      .markdown-table {
+        min-width: 45%;
+        border-collapse: collapse;
+        font: inherit;
+      }
+
+      .markdown-table th,
+      .markdown-table td {
+        padding: 6px 9px;
+        text-align: left;
+        vertical-align: top;
+        border: 1px solid #dfe3ec;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+
+      .markdown-table th {
+        color: #27344d;
+        background: #f1f3f8;
+        font-weight: 650;
+      }
+
+      .headers-table {
+        width: 100%;
+      }
+
+      .headers-table th:first-child {
+        width: min(32%, 280px);
+        color: #3157c8;
+        background: #f6f8fc;
+        font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+        font-weight: 600;
+      }
+
+      .markdown-rule {
+        margin: 14px 4px;
+        border: 0;
+        border-top: 1px solid #dfe3ec;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      @media (max-width: 760px) {
+        body {
+          overflow: auto;
+        }
+
+        .topbar {
+          align-items: flex-start;
+        }
+
+        .topbar .subtitle {
+          max-width: 260px;
+        }
+
+        .welcome {
+          margin: 8vh 16px 0;
+          padding: 24px 18px;
+        }
+
+        .app {
+          height: auto;
+          grid-template-columns: 1fr;
+        }
+
+        .sidebar {
+          height: 42vh;
+          min-height: 260px;
+          border-right: 0;
+          border-bottom: 1px solid #dfe3ec;
+        }
+
+        .viewer {
+          height: 72vh;
+          min-height: 480px;
+        }
+
+        .detail-header {
+          padding: 14px 16px 0;
+        }
+
+        .metadata {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 480px) {
+        .topbar {
+          padding: 10px 12px;
+          flex-wrap: wrap;
+        }
+
+        .folder-actions {
+          margin-left: auto;
+        }
+
+        .folder-actions .primary-button,
+        .folder-actions .secondary-button {
+          padding: 8px 9px;
+          font-size: 12px;
+        }
+
+        .topbar .subtitle {
+          display: none;
+        }
+
+        .primary-button {
+          padding: 8px 10px;
+          font-size: 13px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <h1>Request log viewer</h1>
+        <p class="subtitle" id="subtitle">
+          A local viewer for request-logger captures
+        </p>
+      </div>
+      <div class="folder-actions">
+        <button class="secondary-button" id="reloadFolder" type="button" hidden>
+          Reload logs
+        </button>
+        <button
+          class="primary-button"
+          id="chooseFolder"
+          data-choose-folder
+          type="button"
+        >
+          Choose logs folder
+        </button>
+      </div>
+    </header>
+
+    <section class="welcome" id="welcome">
+      <h2>Browse your request logs</h2>
+      <p>
+        Choose the <strong>request-logger/logs</strong> folder. Each capture can
+        then be read as a readable log, raw request, or raw response.
+      </p>
+      <button class="primary-button" data-choose-folder type="button">
+        Choose logs folder
+      </button>
+      <p class="privacy-note">
+        Everything stays in this browser tab. No files are uploaded, and file
+        contents are loaded only when you open a capture. Supported browsers can
+        remember folder access for automatic loading next time.
+      </p>
+    </section>
+
+    <section class="welcome" id="folderMessage" hidden>
+      <h2 id="folderMessageTitle"></h2>
+      <p id="folderMessageText"></p>
+      <button
+        class="primary-button"
+        id="folderMessageAction"
+        type="button"
+        hidden
+      ></button>
+      <p class="privacy-note">
+        Files remain on this computer and are never uploaded.
+      </p>
+    </section>
+
+    <main class="app" id="app" hidden>
+      <aside class="sidebar" aria-label="Captured requests">
+        <div class="sidebar-tools">
+          <label class="sr-only" for="search"
+            >Filter logs by time or agent</label
+          >
+          <input
+            class="search"
+            id="search"
+            type="search"
+            placeholder="Filter by time or agent…"
+          />
+          <div class="summary" id="summary" aria-live="polite"></div>
+        </div>
+        <ol class="capture-list" id="captureList"></ol>
+        <div class="list-empty" id="listEmpty" hidden></div>
+        <button
+          class="secondary-button show-more"
+          id="showMore"
+          type="button"
+          hidden
+        >
+          Show more
+        </button>
+      </aside>
+
+      <section class="viewer" aria-label="Selected capture">
+        <div class="viewer-empty" id="viewerEmpty">
+          Select a capture to read it.
+        </div>
+        <div class="viewer viewer-content" id="viewerContent" hidden>
+          <div class="detail-header">
+            <h2 class="capture-title" id="captureTitle"></h2>
+            <dl class="metadata">
+              <div>
+                <dt>Timestamp</dt>
+                <dd><time id="detailTime"></time></dd>
+              </div>
+              <div>
+                <dt>Agent</dt>
+                <dd id="detailAgent">—</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd><span class="status-badge" id="detailStatus">—</span></dd>
+              </div>
+              <div>
+                <dt>Model</dt>
+                <dd id="detailModel">—</dd>
+              </div>
+              <div>
+                <dt>Wire format</dt>
+                <dd id="detailWire">—</dd>
+              </div>
+              <div>
+                <dt>Endpoint</dt>
+                <dd id="detailEndpoint">—</dd>
+              </div>
+            </dl>
+            <div
+              class="tabs"
+              role="tablist"
+              aria-label="Capture files"
+              id="tabs"
+            >
+              <button
+                class="tab"
+                data-kind="md"
+                id="tab-md"
+                role="tab"
+                type="button"
+              >
+                Readable
+              </button>
+              <button
+                class="tab"
+                data-kind="request"
+                id="tab-request"
+                role="tab"
+                type="button"
+              >
+                Raw request
+              </button>
+              <button
+                class="tab"
+                data-kind="response"
+                id="tab-response"
+                role="tab"
+                type="button"
+              >
+                Raw response
+              </button>
+            </div>
+          </div>
+          <div class="file-bar">
+            <span class="file-info" id="fileInfo" aria-live="polite"></span>
+            <div class="preview-controls">
+              <button
+                class="secondary-button source-toggle"
+                id="sourceToggle"
+                type="button"
+                hidden
+              >
+                View source
+              </button>
+              <label class="wrap-control">
+                <input id="wrapLines" type="checkbox" checked />
+                Wrap lines
+              </label>
+            </div>
+          </div>
+          <div
+            class="content-shell"
+            id="contentShell"
+            role="tabpanel"
+            tabindex="0"
+          >
+            <pre class="content wrap" id="content"></pre>
+            <div
+              class="readable-content wrap"
+              id="readableContent"
+              hidden
+            ></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <input
+      id="folderInput"
+      type="file"
+      webkitdirectory
+      directory
+      multiple
+      hidden
+    />
+    <noscript
+      >This viewer needs JavaScript enabled to read the selected local
+      files.</noscript
+    >
+
+    <script>
+      (() => {
+        "use strict";
+
+        const PAGE_SIZE = 100;
+        const SETTINGS_DATABASE = "request-log-viewer";
+        const SETTINGS_STORE = "settings";
+        const DIRECTORY_HANDLE_KEY = "logs-directory";
+        const kindForExtension = {
+          md: "md",
+          "request.txt": "request",
+          "response.txt": "response",
+        };
+
+        const elements = {
+          app: document.getElementById("app"),
+          welcome: document.getElementById("welcome"),
+          folderMessage: document.getElementById("folderMessage"),
+          folderMessageTitle: document.getElementById("folderMessageTitle"),
+          folderMessageText: document.getElementById("folderMessageText"),
+          folderMessageAction: document.getElementById("folderMessageAction"),
+          folderInput: document.getElementById("folderInput"),
+          chooseFolder: document.getElementById("chooseFolder"),
+          reloadFolder: document.getElementById("reloadFolder"),
+          subtitle: document.getElementById("subtitle"),
+          search: document.getElementById("search"),
+          summary: document.getElementById("summary"),
+          captureList: document.getElementById("captureList"),
+          listEmpty: document.getElementById("listEmpty"),
+          showMore: document.getElementById("showMore"),
+          viewerEmpty: document.getElementById("viewerEmpty"),
+          viewerContent: document.getElementById("viewerContent"),
+          captureTitle: document.getElementById("captureTitle"),
+          detailTime: document.getElementById("detailTime"),
+          detailAgent: document.getElementById("detailAgent"),
+          detailStatus: document.getElementById("detailStatus"),
+          detailModel: document.getElementById("detailModel"),
+          detailWire: document.getElementById("detailWire"),
+          detailEndpoint: document.getElementById("detailEndpoint"),
+          tabs: document.getElementById("tabs"),
+          fileInfo: document.getElementById("fileInfo"),
+          wrapLines: document.getElementById("wrapLines"),
+          sourceToggle: document.getElementById("sourceToggle"),
+          contentShell: document.getElementById("contentShell"),
+          content: document.getElementById("content"),
+          readableContent: document.getElementById("readableContent"),
+        };
+        const tabButtons = Array.from(
+          elements.tabs.querySelectorAll("[data-kind]")
+        );
+
+        let captures = [];
+        let filteredCaptures = [];
+        let visibleLimit = PAGE_SIZE;
+        let selectedCapture = null;
+        let currentKind = "md";
+        let showReadableSource = false;
+        let fileTextCache = new Map();
+        let loadVersion = 0;
+        let folderLoadVersion = 0;
+        let rememberedHandle = null;
+        let messageAction = null;
+
+        function captureNameParts(base) {
+          const match = base.match(
+            /^(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})-(\d{3})_(.+)$/
+          );
+          if (!match) return { timestamp: "", agent: base };
+          return {
+            timestamp: `${match[1]}T${match[2]}:${match[3]}:${match[4]}.${match[5]}Z`,
+            agent: match[6],
+          };
+        }
+
+        function groupCaptures(files) {
+          const grouped = new Map();
+
+          for (const file of files) {
+            const match = file.name.match(
+              /^(.*)\.(md|request\.txt|response\.txt)$/
+            );
+            if (!match || !match[1]) continue;
+
+            const [, base, extension] = match;
+            const relativePath = file.webkitRelativePath || file.name;
+            const directory = relativePath.slice(
+              0,
+              relativePath.length - file.name.length
+            );
+            const id = directory + base;
+            if (!grouped.has(id)) {
+              grouped.set(id, {
+                id,
+                base,
+                files: {},
+                ...captureNameParts(base),
+              });
+            }
+            grouped.get(id).files[kindForExtension[extension]] = file;
+          }
+
+          return Array.from(grouped.values()).sort(
+            (a, b) => b.base.localeCompare(a.base) || a.id.localeCompare(b.id)
+          );
+        }
+
+        function formatTimestamp(timestamp) {
+          if (!timestamp) return "Unknown time";
+          const date = new Date(timestamp);
+          if (Number.isNaN(date.getTime())) return timestamp;
+          return date.toLocaleString(undefined, {
+            dateStyle: "medium",
+            timeStyle: "medium",
+          });
+        }
+
+        function formatBytes(bytes) {
+          if (bytes < 1024) return `${bytes} B`;
+          const units = ["KB", "MB", "GB"];
+          let value = bytes / 1024;
+          let unit = units[0];
+          for (let index = 1; value >= 1024 && index < units.length; index++) {
+            value /= 1024;
+            unit = units[index];
+          }
+          return `${value >= 10 ? value.toFixed(0) : value.toFixed(1)} ${unit}`;
+        }
+
+        function openSettingsDatabase() {
+          return new Promise((resolve, reject) => {
+            if (!window.indexedDB) {
+              reject(new Error("This browser cannot save folder access."));
+              return;
+            }
+            const request = window.indexedDB.open(SETTINGS_DATABASE, 1);
+            request.onupgradeneeded = () => {
+              const database = request.result;
+              if (!database.objectStoreNames.contains(SETTINGS_STORE)) {
+                database.createObjectStore(SETTINGS_STORE);
+              }
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+          });
+        }
+
+        async function getRememberedDirectoryHandle() {
+          const database = await openSettingsDatabase();
+          try {
+            return await new Promise((resolve, reject) => {
+              const request = database
+                .transaction(SETTINGS_STORE, "readonly")
+                .objectStore(SETTINGS_STORE)
+                .get(DIRECTORY_HANDLE_KEY);
+              request.onsuccess = () => resolve(request.result || null);
+              request.onerror = () => reject(request.error);
+            });
+          } finally {
+            database.close();
+          }
+        }
+
+        async function saveDirectoryHandle(handle) {
+          const database = await openSettingsDatabase();
+          try {
+            await new Promise((resolve, reject) => {
+              const transaction = database.transaction(
+                SETTINGS_STORE,
+                "readwrite"
+              );
+              transaction
+                .objectStore(SETTINGS_STORE)
+                .put(handle, DIRECTORY_HANDLE_KEY);
+              transaction.oncomplete = resolve;
+              transaction.onerror = () => reject(transaction.error);
+              transaction.onabort = () => reject(transaction.error);
+            });
+          } finally {
+            database.close();
+          }
+        }
+
+        async function readDirectoryFiles(directory) {
+          const entries = [];
+          const files = [];
+
+          async function collect(folder, folderPath) {
+            for await (const entry of folder.values()) {
+              const entryPath = `${folderPath}${entry.name}`;
+              if (entry.kind === "directory") {
+                await collect(entry, `${entryPath}/`);
+              } else if (
+                entry.kind === "file" &&
+                /\.(md|request\.txt|response\.txt)$/.test(entry.name)
+              ) {
+                entries.push({ entry, entryPath });
+              }
+            }
+          }
+
+          await collect(directory, "");
+          const batchSize = 64;
+          for (let index = 0; index < entries.length; index += batchSize) {
+            const batch = entries.slice(index, index + batchSize);
+            const loaded = await Promise.all(
+              batch.map(async ({ entry, entryPath }) => {
+                const file = await entry.getFile();
+                return {
+                  name: file.name,
+                  size: file.size,
+                  lastModified: file.lastModified,
+                  webkitRelativePath: `${directory.name}/${entryPath}`,
+                  text: () => file.text(),
+                };
+              })
+            );
+            files.push(...loaded);
+          }
+          return files;
+        }
+
+        function showFolderMessage(
+          title,
+          text,
+          actionLabel = "",
+          action = null
+        ) {
+          elements.app.hidden = true;
+          elements.welcome.hidden = true;
+          elements.folderMessage.hidden = false;
+          elements.folderMessageTitle.textContent = title;
+          elements.folderMessageText.textContent = text;
+          elements.folderMessageAction.hidden = !action;
+          elements.folderMessageAction.textContent = actionLabel;
+          messageAction = action;
+        }
+
+        function folderErrorMessage(error) {
+          return error instanceof Error ? error.message : String(error);
+        }
+
+        async function loadDirectoryHandle(handle, remember = false) {
+          const version = ++folderLoadVersion;
+          const hadCaptures = captures.length > 0;
+          if (hadCaptures) {
+            elements.subtitle.textContent = `Reloading ${handle.name}…`;
+            elements.reloadFolder.disabled = true;
+          } else {
+            showFolderMessage(
+              "Loading logs…",
+              `Reading the ${handle.name} folder. File contents are loaded only when selected.`
+            );
+          }
+
+          try {
+            const files = await readDirectoryFiles(handle);
+            if (version !== folderLoadVersion) return;
+            rememberedHandle = handle;
+            loadFolder(files);
+
+            if (remember) {
+              try {
+                await saveDirectoryHandle(handle);
+              } catch {
+                if (version === folderLoadVersion) {
+                  elements.subtitle.textContent +=
+                    " · access could not be remembered";
+                }
+              }
+            }
+          } catch (error) {
+            if (version !== folderLoadVersion) return;
+            const message = folderErrorMessage(error);
+            if (hadCaptures) {
+              elements.subtitle.textContent = `Could not reload ${handle.name}: ${message}`;
+            } else {
+              showFolderMessage(
+                "Could not load the logs folder",
+                message,
+                "Choose logs folder",
+                chooseLogsFolder
+              );
+            }
+          } finally {
+            if (version === folderLoadVersion) {
+              elements.reloadFolder.disabled = false;
+            }
+          }
+        }
+
+        async function authorizeAndLoad(handle) {
+          try {
+            const permission = await handle.requestPermission({ mode: "read" });
+            if (permission !== "granted") {
+              if (captures.length) {
+                elements.subtitle.textContent =
+                  "Folder access was not granted. Reload logs to try again.";
+              } else {
+                showFolderMessage(
+                  "Folder access was not granted",
+                  "Choose the logs folder to try again.",
+                  "Choose logs folder",
+                  chooseLogsFolder
+                );
+              }
+              return;
+            }
+            await loadDirectoryHandle(handle);
+          } catch (error) {
+            if (captures.length) {
+              elements.subtitle.textContent = `Could not open ${handle.name}: ${folderErrorMessage(error)}`;
+            } else {
+              showFolderMessage(
+                "Could not open the logs folder",
+                folderErrorMessage(error),
+                "Choose logs folder",
+                chooseLogsFolder
+              );
+            }
+          }
+        }
+
+        async function restoreRememberedFolder() {
+          if (
+            typeof window.showDirectoryPicker !== "function" ||
+            !window.indexedDB
+          ) {
+            return;
+          }
+
+          const restoreVersion = folderLoadVersion;
+          let handle;
+          let permission;
+          try {
+            handle = await getRememberedDirectoryHandle();
+            if (!handle || folderLoadVersion !== restoreVersion) return;
+            permission = handle.queryPermission
+              ? await handle.queryPermission({ mode: "read" })
+              : "granted";
+          } catch {
+            return;
+          }
+          if (folderLoadVersion !== restoreVersion) return;
+
+          if (permission === "granted") {
+            await loadDirectoryHandle(handle);
+          } else if (permission === "prompt") {
+            showFolderMessage(
+              "Load your remembered logs folder?",
+              `${handle.name} is remembered. Allow access to load it without selecting the folder again.`,
+              "Allow access",
+              () => authorizeAndLoad(handle)
+            );
+          } else {
+            showFolderMessage(
+              "Folder access is turned off",
+              "Choose the logs folder to grant access again.",
+              "Choose logs folder",
+              chooseLogsFolder
+            );
+          }
+        }
+
+        function openFolderInput() {
+          elements.folderInput.value = "";
+          elements.folderInput.click();
+        }
+
+        async function chooseLogsFolder() {
+          folderLoadVersion++;
+          if (typeof window.showDirectoryPicker !== "function") {
+            openFolderInput();
+            return;
+          }
+
+          try {
+            const handle = await window.showDirectoryPicker({
+              id: "request-logger-logs",
+              mode: "read",
+            });
+            await loadDirectoryHandle(handle, true);
+          } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") {
+              if (!captures.length) {
+                elements.folderMessage.hidden = true;
+                elements.welcome.hidden = false;
+              }
+              return;
+            }
+            showFolderMessage(
+              "Could not use remembered folder access",
+              `${folderErrorMessage(error)} You can use the standard folder selector instead.`,
+              "Use folder selector",
+              () => {
+                folderLoadVersion++;
+                openFolderInput();
+              }
+            );
+          }
+        }
+
+        function renderList() {
+          const query = elements.search.value.trim().toLowerCase();
+          filteredCaptures = query
+            ? captures.filter((capture) =>
+                capture.base.toLowerCase().includes(query)
+              )
+            : captures;
+
+          const visible = filteredCaptures.slice(0, visibleLimit);
+          const fragment = document.createDocumentFragment();
+          for (const capture of visible) {
+            const item = document.createElement("li");
+            const button = document.createElement("button");
+            const time = document.createElement("time");
+            const agent = document.createElement("span");
+
+            button.type = "button";
+            button.className = "capture-button";
+            button.dataset.captureId = capture.id;
+            button.title = capture.base;
+            button.addEventListener("click", () => selectCapture(capture));
+            if (selectedCapture?.id === capture.id) {
+              button.classList.add("active");
+              button.setAttribute("aria-current", "true");
+            }
+
+            time.className = "capture-time";
+            time.textContent = formatTimestamp(capture.timestamp);
+            if (capture.timestamp) time.dateTime = capture.timestamp;
+            agent.className = "capture-agent";
+            agent.textContent = capture.agent;
+
+            button.append(time, agent);
+            item.append(button);
+            fragment.append(item);
+          }
+          elements.captureList.replaceChildren(fragment);
+
+          const total = captures.length.toLocaleString();
+          const matches = filteredCaptures.length.toLocaleString();
+          elements.summary.textContent = query
+            ? `${matches} of ${total} captures · showing ${visible.length.toLocaleString()}`
+            : `${total} captures · showing ${visible.length.toLocaleString()}`;
+
+          elements.captureList.hidden = filteredCaptures.length === 0;
+          elements.listEmpty.hidden = filteredCaptures.length !== 0;
+          elements.listEmpty.textContent = captures.length
+            ? "No captures match this filter."
+            : "No .md, .request.txt, or .response.txt captures were found in this folder.";
+
+          const remaining = filteredCaptures.length - visible.length;
+          elements.showMore.hidden = remaining <= 0;
+          elements.showMore.textContent = `Show more (${remaining.toLocaleString()} remaining)`;
+        }
+
+        function updateActiveCapture() {
+          for (const button of elements.captureList.querySelectorAll(
+            ".capture-button"
+          )) {
+            const active = button.dataset.captureId === selectedCapture?.id;
+            button.classList.toggle("active", active);
+            if (active) button.setAttribute("aria-current", "true");
+            else button.removeAttribute("aria-current");
+          }
+        }
+
+        function updateDetails(metadata = {}) {
+          const capture = selectedCapture;
+          if (!capture) return;
+          const timestamp = metadata.timestamp || capture.timestamp;
+          const status = metadata["upstream status"] || "";
+
+          elements.captureTitle.textContent = capture.base;
+          elements.detailTime.textContent = formatTimestamp(timestamp);
+          elements.detailTime.dateTime = timestamp;
+          elements.detailAgent.textContent =
+            metadata.agent || capture.agent || "—";
+          elements.detailModel.textContent = metadata.model || "—";
+          elements.detailWire.textContent = metadata["wire format"] || "—";
+          elements.detailEndpoint.textContent = metadata.endpoint || "—";
+          elements.detailStatus.textContent = status || "—";
+          elements.detailStatus.className = "status-badge";
+          const statusCode = Number(status);
+          if (statusCode >= 200 && statusCode < 300) {
+            elements.detailStatus.classList.add("success");
+          } else if (statusCode >= 400) {
+            elements.detailStatus.classList.add("error");
+          }
+        }
+
+        function readMetadata(markdown) {
+          const metadata = {};
+          const header = markdown.slice(0, 8192);
+          const pattern =
+            /^- \*\*(timestamp|agent|wire format|model|endpoint|upstream status)\*\*:\s*(.*)$/gm;
+          for (const match of header.matchAll(pattern))
+            metadata[match[1]] = match[2];
+          return metadata;
+        }
+
+        function parseXmlSections(markdown) {
+          const root = { type: "root", children: [] };
+          const stack = [root];
+          let fence = null;
+
+          function appendText(text) {
+            const parent = stack[stack.length - 1];
+            const last = parent.children[parent.children.length - 1];
+            if (last?.type === "text") last.text += text;
+            else parent.children.push({ type: "text", text });
+          }
+
+          const lines = markdown.split("\n");
+          for (let index = 0; index < lines.length; index++) {
+            const line = lines[index];
+            const source = line + (index < lines.length - 1 ? "\n" : "");
+            const fenceMatch = line.match(/^\s*(`{3,}|~{3,})/);
+            if (fence || fenceMatch) {
+              appendText(source);
+              if (fenceMatch) {
+                const marker = fenceMatch[1][0];
+                if (!fence) fence = marker;
+                else if (fence === marker) fence = null;
+              }
+              continue;
+            }
+
+            const current = stack[stack.length - 1];
+            const closing = line.match(/^\s*<\/([A-Za-z][\w.:-]*)>\s*$/);
+            if (
+              closing &&
+              current.type === "section" &&
+              current.name === closing[1]
+            ) {
+              current.closeTag = source;
+              stack.pop();
+              continue;
+            }
+
+            const opening = line.match(
+              /^\s*<([A-Za-z][\w.:-]*)(?:\s+[^<>]*)?>\s*$/
+            );
+            if (opening && !/\/\s*>\s*$/.test(line)) {
+              const section = {
+                type: "section",
+                name: opening[1],
+                openTag: source,
+                closeTag: "",
+                children: [],
+              };
+              current.children.push(section);
+              stack.push(section);
+              continue;
+            }
+
+            appendText(source);
+          }
+
+          return root;
+        }
+
+        function appendInlineMarkdown(parent, text) {
+          const pattern =
+            /(`+)([\s\S]*?)\1|\[([^\]]+)\]\((\S+?)(?:\s+["']([^"']*)["'])?\)|\*\*([^*]+)\*\*|__([^_]+)__|~~([^~]+)~~|\*([^*\n]+)\*|_([^_\n]+)_/g;
+          let lastIndex = 0;
+
+          for (const match of text.matchAll(pattern)) {
+            if (match.index > lastIndex) {
+              parent.append(
+                document.createTextNode(text.slice(lastIndex, match.index))
+              );
+            }
+
+            if (match[1]) {
+              const code = document.createElement("code");
+              code.className = "markdown-inline-code";
+              code.textContent = match[2];
+              parent.append(code);
+            } else if (match[3]) {
+              const url = match[4];
+              let safe = false;
+              try {
+                const protocol = new URL(url, window.location.href).protocol;
+                safe = ["http:", "https:", "mailto:"].includes(protocol);
+              } catch {
+                safe = false;
+              }
+              if (safe) {
+                const link = document.createElement("a");
+                link.className = "markdown-link";
+                link.href = url;
+                link.target = "_blank";
+                link.rel = "noopener noreferrer";
+                if (match[5]) link.title = match[5];
+                appendInlineMarkdown(link, match[3]);
+                parent.append(link);
+              } else {
+                parent.append(document.createTextNode(match[0]));
+              }
+            } else {
+              const content =
+                match[6] ?? match[7] ?? match[8] ?? match[9] ?? match[10] ?? "";
+              const tagName =
+                match[6] || match[7] ? "strong" : match[8] ? "del" : "em";
+              const element = document.createElement(tagName);
+              appendInlineMarkdown(element, content);
+              parent.append(element);
+            }
+            lastIndex = match.index + match[0].length;
+          }
+
+          if (lastIndex < text.length) {
+            parent.append(document.createTextNode(text.slice(lastIndex)));
+          }
+        }
+
+        function markdownTableCells(line) {
+          let source = line.trim();
+          if (source.startsWith("|")) source = source.slice(1);
+          if (source.endsWith("|") && !source.endsWith("\\|")) {
+            source = source.slice(0, -1);
+          }
+
+          const cells = [];
+          let cell = "";
+          let codeTicks = 0;
+          for (let index = 0; index < source.length; index++) {
+            const character = source[index];
+            if (character === "\\" && index + 1 < source.length) {
+              cell += character + source[index + 1];
+              index++;
+              continue;
+            }
+            if (character === "`") {
+              let end = index + 1;
+              while (source[end] === "`") end++;
+              const ticks = end - index;
+              if (!codeTicks) codeTicks = ticks;
+              else if (codeTicks === ticks) codeTicks = 0;
+              cell += source.slice(index, end);
+              index = end - 1;
+              continue;
+            }
+            if (character === "|" && !codeTicks) {
+              cells.push(cell.trim());
+              cell = "";
+            } else {
+              cell += character;
+            }
+          }
+          cells.push(cell.trim());
+          return cells;
+        }
+
+        function isTableStart(lines, index) {
+          if (index + 1 >= lines.length || !lines[index].includes("|")) {
+            return false;
+          }
+          const headers = markdownTableCells(lines[index]);
+          const separators = markdownTableCells(lines[index + 1]);
+          return (
+            headers.length === separators.length &&
+            separators.every((cell) => /^:?-{3,}:?$/.test(cell))
+          );
+        }
+
+        function isSetextHeading(lines, index) {
+          return (
+            lines[index].trim() &&
+            index + 1 < lines.length &&
+            /^\s*(=+|-+)\s*$/.test(lines[index + 1]) &&
+            !/^\s*([-+*]|\d+[.)])[ \t]+/.test(lines[index])
+          );
+        }
+
+        function isMarkdownBlockStart(lines, index) {
+          const line = lines[index];
+          return (
+            /^\s*(`{3,}|~{3,})/.test(line) ||
+            /^(#{1,6})[ \t]+/.test(line) ||
+            /^\s*([-+*]|\d+[.)])[ \t]+/.test(line) ||
+            /^\s*>/.test(line) ||
+            /^\s*((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line) ||
+            isTableStart(lines, index) ||
+            isSetextHeading(lines, index)
+          );
+        }
+
+        function appendMarkdownTable(parent, lines, index) {
+          const headers = markdownTableCells(lines[index]);
+          const rows = [];
+          index += 2;
+          while (index < lines.length && lines[index].includes("|")) {
+            if (!lines[index].trim()) break;
+            rows.push(markdownTableCells(lines[index]));
+            index++;
+          }
+
+          const columnCount = Math.max(
+            headers.length,
+            ...rows.map((row) => row.length)
+          );
+          while (headers.length < columnCount) headers.push("");
+          for (const row of rows) {
+            while (row.length < columnCount) row.push("");
+          }
+
+          const wrap = document.createElement("div");
+          const table = document.createElement("table");
+          const thead = document.createElement("thead");
+          const headerRow = document.createElement("tr");
+          const tbody = document.createElement("tbody");
+          wrap.className = "markdown-table-wrap";
+          table.className = "markdown-table";
+
+          for (const header of headers) {
+            const cell = document.createElement("th");
+            cell.scope = "col";
+            appendInlineMarkdown(cell, header);
+            headerRow.append(cell);
+          }
+          thead.append(headerRow);
+
+          for (const row of rows) {
+            const tableRow = document.createElement("tr");
+            for (const value of row) {
+              const cell = document.createElement("td");
+              appendInlineMarkdown(cell, value);
+              tableRow.append(cell);
+            }
+            tbody.append(tableRow);
+          }
+
+          table.append(thead, tbody);
+          wrap.append(table);
+          parent.append(wrap);
+          return index;
+        }
+
+        function appendMarkdown(parent, markdown) {
+          const lines = markdown.split("\n");
+          let index = 0;
+
+          while (index < lines.length) {
+            const line = lines[index];
+            if (!line.trim()) {
+              index++;
+              continue;
+            }
+
+            const fence = line.match(/^\s*(`{3,}|~{3,})(.*)$/);
+            if (fence) {
+              const marker = fence[1];
+              const info = fence[2].trim();
+              const closingPattern = new RegExp(
+                `^\\s*${marker[0]}{${marker.length},}\\s*$`
+              );
+              const codeLines = [];
+              index++;
+              while (
+                index < lines.length &&
+                !closingPattern.test(lines[index])
+              ) {
+                codeLines.push(lines[index]);
+                index++;
+              }
+              if (index < lines.length) index++;
+
+              const wrap = document.createElement("div");
+              const pre = document.createElement("pre");
+              const code = document.createElement("code");
+              wrap.className = "markdown-code-wrap";
+              pre.className = "markdown-code";
+              if (info) {
+                const label = document.createElement("div");
+                label.className = "markdown-code-info";
+                label.textContent = info;
+                wrap.append(label);
+              }
+              code.textContent = codeLines.length
+                ? `${codeLines.join("\n")}\n`
+                : "";
+              pre.append(code);
+              wrap.append(pre);
+              parent.append(wrap);
+              continue;
+            }
+
+            const heading = line.match(
+              /^(#{1,6})[ \t]+(.+?)(?:[ \t]+#+[ \t]*)?$/
+            );
+            if (heading || isSetextHeading(lines, index)) {
+              const level = heading
+                ? heading[1].length
+                : lines[index + 1].trim().startsWith("=")
+                  ? 1
+                  : 2;
+              const element = document.createElement(`h${level}`);
+              element.className = "markdown-heading";
+              appendInlineMarkdown(element, heading ? heading[2] : line);
+              parent.append(element);
+              index += heading ? 1 : 2;
+              continue;
+            }
+
+            if (/^\s*((\*\s*){3,}|(-\s*){3,}|(_\s*){3,})$/.test(line)) {
+              const rule = document.createElement("hr");
+              rule.className = "markdown-rule";
+              parent.append(rule);
+              index++;
+              continue;
+            }
+
+            if (isTableStart(lines, index)) {
+              index = appendMarkdownTable(parent, lines, index);
+              continue;
+            }
+
+            const ordered = /^\s*\d+[.)][ \t]+/.test(line);
+            const listMatch = line.match(
+              ordered
+                ? /^(\s*)(\d+)[.)][ \t]+(.*)$/
+                : /^(\s*)([-+*])[ \t]+(.*)$/
+            );
+            if (listMatch) {
+              const list = document.createElement(ordered ? "ol" : "ul");
+              list.className = "markdown-list";
+              if (ordered) list.start = Number(listMatch[2]);
+
+              while (index < lines.length) {
+                const itemMatch = lines[index].match(
+                  ordered
+                    ? /^(\s*)(\d+)[.)][ \t]+(.*)$/
+                    : /^(\s*)([-+*])[ \t]+(.*)$/
+                );
+                if (!itemMatch) break;
+                const item = document.createElement("li");
+                const indent = itemMatch[1].replace(/\t/g, "  ").length;
+                if (indent >= 2) {
+                  item.style.paddingLeft = `${Math.min(indent * 4, 48)}px`;
+                }
+                if (ordered) item.value = Number(itemMatch[2]);
+                appendInlineMarkdown(item, itemMatch[3]);
+                list.append(item);
+                index++;
+              }
+              parent.append(list);
+              continue;
+            }
+
+            if (/^\s*>/.test(line)) {
+              const quoted = [];
+              while (index < lines.length) {
+                const match = lines[index].match(/^\s*>[ \t]?(.*)$/);
+                if (!match) break;
+                quoted.push(match[1]);
+                index++;
+              }
+              const quote = document.createElement("blockquote");
+              quote.className = "markdown-quote";
+              appendMarkdown(quote, quoted.join("\n"));
+              parent.append(quote);
+              continue;
+            }
+
+            const paragraphLines = [line];
+            index++;
+            while (
+              index < lines.length &&
+              lines[index].trim() &&
+              !isMarkdownBlockStart(lines, index)
+            ) {
+              paragraphLines.push(lines[index]);
+              index++;
+            }
+            const paragraph = document.createElement("p");
+            paragraph.className = "markdown-paragraph";
+            appendInlineMarkdown(paragraph, paragraphLines.join("\n"));
+            parent.append(paragraph);
+          }
+        }
+
+        function xmlNodeSource(node) {
+          if (node.type === "text") return node.text;
+          if (node.type === "section") {
+            return (
+              node.openTag +
+              node.children.map(xmlNodeSource).join("") +
+              node.closeTag
+            );
+          }
+          return node.children.map(xmlNodeSource).join("");
+        }
+
+        function appendHeaders(parent, children) {
+          const source = children.map(xmlNodeSource).join("");
+          const lines = source.split("\n");
+          let start = 0;
+          let end = lines.length;
+          while (start < end && !lines[start].trim()) start++;
+          while (end > start && !lines[end - 1].trim()) end--;
+
+          let fenceInfo = "";
+          const openingFence = lines[start]?.match(/^\s*(`{3,}|~{3,})(.*)$/);
+          if (openingFence && lines[end - 1]?.trim() === openingFence[1]) {
+            fenceInfo = openingFence[2].trim();
+            start++;
+            end--;
+          }
+
+          const content = lines.slice(start, end);
+          if (!content.some((line) => /^[^:]+:/.test(line))) {
+            appendMarkdown(parent, source);
+            return;
+          }
+
+          const wrap = document.createElement("div");
+          const table = document.createElement("table");
+          const tbody = document.createElement("tbody");
+          wrap.className = "markdown-table-wrap";
+          table.className = "markdown-table headers-table";
+          if (fenceInfo) {
+            const caption = document.createElement("caption");
+            caption.textContent = fenceInfo;
+            table.append(caption);
+          }
+
+          for (const line of content) {
+            const row = document.createElement("tr");
+            const match = line.match(/^([^:]+):(.*)$/);
+            if (match) {
+              const name = document.createElement("th");
+              const value = document.createElement("td");
+              name.scope = "row";
+              name.textContent = match[1];
+              value.textContent = match[2];
+              row.append(name, value);
+            } else {
+              const value = document.createElement("td");
+              value.colSpan = 2;
+              value.textContent = line || " ";
+              row.append(value);
+            }
+            tbody.append(row);
+          }
+
+          table.append(tbody);
+          wrap.append(table);
+          parent.append(wrap);
+        }
+
+        function renderReadablePreview(markdown) {
+          const root = parseXmlSections(markdown);
+          const fragment = document.createDocumentFragment();
+          let sectionCount = 0;
+
+          function appendText(parent, text) {
+            const pre = document.createElement("pre");
+            pre.className = "xml-text";
+            pre.textContent = text;
+            parent.append(pre);
+          }
+
+          function renderChildren(parent, children, depth) {
+            for (const child of children) {
+              if (child.type === "text") {
+                appendMarkdown(parent, child.text);
+                continue;
+              }
+
+              if (!child.closeTag) {
+                appendText(parent, child.openTag);
+                renderChildren(parent, child.children, depth);
+                continue;
+              }
+
+              sectionCount++;
+              const details = document.createElement("details");
+              const summary = document.createElement("summary");
+              const tag = document.createElement("span");
+              const body = document.createElement("div");
+              const close = document.createElement("div");
+
+              details.className = "xml-section";
+              details.open = depth === 0;
+              summary.className = "xml-summary";
+              tag.className = "xml-tag";
+              tag.textContent = child.openTag.trim();
+              summary.append(tag);
+              body.className = "xml-body";
+              if (child.name === "headers") {
+                appendHeaders(body, child.children);
+              } else {
+                renderChildren(body, child.children, depth + 1);
+              }
+              close.className = "xml-close";
+              close.textContent = child.closeTag.trim();
+              details.append(summary, body, close);
+              parent.append(details);
+            }
+          }
+
+          renderChildren(fragment, root.children, 0);
+          return { fragment, sectionCount };
+        }
+
+        function showRawText(text) {
+          elements.readableContent.hidden = true;
+          elements.readableContent.replaceChildren();
+          elements.content.hidden = false;
+          elements.content.textContent = text;
+        }
+
+        function displayFile(kind, text) {
+          if (kind !== "md") {
+            showRawText(text);
+            return;
+          }
+
+          if (showReadableSource) {
+            showRawText(text);
+            updateDetails(readMetadata(text));
+            return;
+          }
+
+          const preview = renderReadablePreview(text);
+          if (preview.sectionCount) {
+            elements.content.hidden = true;
+            elements.content.textContent = "";
+            elements.readableContent.hidden = false;
+            elements.readableContent.replaceChildren(preview.fragment);
+          } else {
+            showRawText(text);
+          }
+          updateDetails(readMetadata(text));
+        }
+
+        function updateTabs() {
+          for (const button of tabButtons) {
+            const kind = button.dataset.kind;
+            const file = selectedCapture?.files[kind];
+            const selected = kind === currentKind;
+            button.hidden = !file;
+            button.setAttribute("aria-selected", String(selected));
+            button.tabIndex = selected ? 0 : -1;
+            button.title = file
+              ? `${file.name} · ${formatBytes(file.size)}`
+              : "";
+          }
+          elements.sourceToggle.hidden = currentKind !== "md";
+          elements.sourceToggle.textContent = showReadableSource
+            ? "Rendered view"
+            : "View source";
+          elements.contentShell.setAttribute(
+            "aria-labelledby",
+            `tab-${currentKind}`
+          );
+        }
+
+        async function showCurrentFile() {
+          const capture = selectedCapture;
+          const kind = currentKind;
+          const file = capture?.files[kind];
+          if (!capture || !file) return;
+
+          const version = ++loadVersion;
+          elements.contentShell.scrollTop = 0;
+          elements.contentShell.scrollLeft = 0;
+
+          if (fileTextCache.has(kind)) {
+            displayFile(kind, fileTextCache.get(kind));
+            elements.fileInfo.textContent = `${file.name} · ${formatBytes(file.size)}`;
+            return;
+          }
+
+          showRawText("");
+          elements.fileInfo.textContent = `Loading ${file.name}…`;
+          try {
+            const text = await file.text();
+            if (version !== loadVersion || selectedCapture?.id !== capture.id)
+              return;
+            fileTextCache.set(kind, text);
+            displayFile(kind, text);
+            elements.fileInfo.textContent = `${file.name} · ${formatBytes(file.size)}`;
+          } catch (error) {
+            if (version !== loadVersion || selectedCapture?.id !== capture.id)
+              return;
+            const message =
+              error instanceof Error ? error.message : String(error);
+            elements.fileInfo.textContent = `Could not read ${file.name}`;
+            showRawText(`Could not read this file.\n\n${message}`);
+          }
+        }
+
+        function selectCapture(capture) {
+          const changed = selectedCapture?.id !== capture.id;
+          if (changed) {
+            fileTextCache = new Map();
+            showReadableSource = false;
+            currentKind = ["md", "request", "response"].find(
+              (kind) => capture.files[kind]
+            );
+          }
+          selectedCapture = capture;
+          if (changed) updateDetails();
+          elements.viewerEmpty.hidden = true;
+          elements.viewerContent.hidden = false;
+          updateActiveCapture();
+          updateTabs();
+          void showCurrentFile();
+        }
+
+        function activateTab(kind) {
+          if (!selectedCapture?.files[kind]) return;
+          currentKind = kind;
+          updateTabs();
+          void showCurrentFile();
+        }
+
+        function loadFolder(files) {
+          loadVersion++;
+          captures = groupCaptures(files);
+          filteredCaptures = captures;
+          selectedCapture = null;
+          fileTextCache = new Map();
+          visibleLimit = PAGE_SIZE;
+          elements.search.value = "";
+          elements.welcome.hidden = true;
+          elements.folderMessage.hidden = true;
+          messageAction = null;
+          elements.app.hidden = false;
+          elements.viewerContent.hidden = true;
+          elements.viewerEmpty.hidden = false;
+          elements.viewerEmpty.textContent = captures.length
+            ? "Select a capture to read it."
+            : "No request captures were found. Choose the request-logger/logs folder.";
+          elements.chooseFolder.textContent = "Change folder";
+          elements.chooseFolder.title = "Choose a different logs folder";
+          elements.reloadFolder.hidden = false;
+          elements.reloadFolder.title = rememberedHandle
+            ? "Reload the remembered folder and pick up newly written logs"
+            : "Choose the folder again to pick up newly written logs";
+
+          const firstPath = files[0]?.webkitRelativePath || "";
+          const folderName = firstPath.split("/")[0] || "Selected folder";
+          elements.subtitle.textContent = `${folderName} · ${captures.length.toLocaleString()} captures · local only`;
+          document.title = `Request log viewer · ${captures.length.toLocaleString()} captures`;
+          renderList();
+          if (captures[0]) selectCapture(captures[0]);
+        }
+
+        for (const button of document.querySelectorAll(
+          "[data-choose-folder]"
+        )) {
+          button.addEventListener("click", () => {
+            void chooseLogsFolder();
+          });
+        }
+
+        elements.reloadFolder.addEventListener("click", () => {
+          if (rememberedHandle) void authorizeAndLoad(rememberedHandle);
+          else void chooseLogsFolder();
+        });
+
+        elements.folderMessageAction.addEventListener("click", () => {
+          if (messageAction) void messageAction();
+        });
+
+        elements.folderInput.addEventListener("change", () => {
+          if (elements.folderInput.files?.length) {
+            folderLoadVersion++;
+            rememberedHandle = null;
+            loadFolder(elements.folderInput.files);
+          }
+        });
+
+        elements.search.addEventListener("input", () => {
+          visibleLimit = PAGE_SIZE;
+          renderList();
+        });
+
+        elements.showMore.addEventListener("click", () => {
+          visibleLimit += PAGE_SIZE;
+          renderList();
+        });
+
+        elements.sourceToggle.addEventListener("click", () => {
+          showReadableSource = !showReadableSource;
+          updateTabs();
+          void showCurrentFile();
+        });
+
+        elements.wrapLines.addEventListener("change", () => {
+          const wrapped = elements.wrapLines.checked;
+          elements.content.classList.toggle("wrap", wrapped);
+          elements.readableContent.classList.toggle("wrap", wrapped);
+        });
+
+        for (const button of tabButtons) {
+          button.addEventListener("click", () =>
+            activateTab(button.dataset.kind)
+          );
+        }
+
+        elements.tabs.addEventListener("keydown", (event) => {
+          const available = tabButtons.filter((button) => !button.hidden);
+          const current = available.indexOf(document.activeElement);
+          if (current < 0) return;
+          let next = current;
+          if (event.key === "ArrowRight")
+            next = (current + 1) % available.length;
+          else if (event.key === "ArrowLeft") {
+            next = (current - 1 + available.length) % available.length;
+          } else if (event.key === "Home") next = 0;
+          else if (event.key === "End") next = available.length - 1;
+          else return;
+          event.preventDefault();
+          activateTab(available[next].dataset.kind);
+          available[next].focus();
+        });
+
+        void restoreRememberedFolder();
+      })();
+    </script>
+  </body>
+</html>
